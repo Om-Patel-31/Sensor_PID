@@ -1,0 +1,20 @@
+ ********************************************************************************************
+|for basic testing, set the following:                                                       |
+|- sp, set point (constant value), the goal you want to achieve                              |
+|- pv, process variable (a variable), sensor measured value at that exact time               |
+|- e_t, error (variable), difference between sp - pv                                         |
+|--------------------------------------------------------------------------------------------|
+|add the following constants for tuning parameters, the gains:                               |
+|- kP (Proportional gain), how hard it adjusts based on the size of the error                |
+|- kI (Integral gain), how much error has increased/decreased over time                      |
+|- kD (Derivative gain), how much it reacts to the speed at which the error is changing      |
+|--------------------------------------------------------------------------------------------|
+|add the following calculations:                                                             |
+|- dt (change in time) [dt = t_now - t_previous]                                             |
+|- de (change in error) [de = e_now - e_previous]                                            |
+|- i (integral term) [i += (e_t*dt)]                                                         |
+|- d (derivative term) [d = de/dt]                                                           |
+|--------------------------------------------------------------------------------------------|
+|the final output:                                                                           |
+|C = (kP * e_t) + (kI * i) + (kD * d)                                                        |
+ ********************************************************************************************

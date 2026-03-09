@@ -1,0 +1,18 @@
+ ********************************************************************
+|The Distance Logic (Euclidian Formula)                              |
+|s (linear distance), straight-line displacement between two points  |
+|x1, y1 (initial cooridnates), the starting position                 |
+|x2, y2 (final cooridnates), the target position                     |
+|s = sqrt((x2-x1)**2 + (y2-y1)**2)                                   |
+|--------------------------------------------------------------------|
+|The Heading Equation                                                |
+|h (heading), the angle in relative to x-axis                        |
+|cx (delta x), horizontal difference (x2 - x1)                       |
+|cy (delta y), vertical difference (y2 - y1)                         |
+|arctan2 (inverse tan that handles all quandrants)                   |
+|h = arctan2(cy, cx)                                                 |
+|--------------------------------------------------------------------|
+|The Position Change Equations                                       |
+|cx = s*cos(h)                                                       |
+|cy = s*sin(h)                                                       |
+ ********************************************************************
