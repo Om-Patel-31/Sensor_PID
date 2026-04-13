@@ -20,3 +20,5 @@ void drive(double distance);
 extern double kP;
 extern double kI;
 extern double kD;
+
+extern double kHeading;

@@ -1,0 +1,157 @@
+PID CODE CONCERNS & FIXES NEEDED
+================================
+
+HIGH PRIORITY:
+--------------
+
+1. STEERING CORRECTION EXCEEDS ±100%
+   Location: Lines 55-58 (output clamping and motor spin)
+   Issue: If output=80 and correction=30, left motor gets 50 but right gets 110%
+          This exceeds motor limits and breaks steering feedback
+   
+   CURRENT CODE:
+        output = (kP * error) + (kI * i) + (kD * d);
+        correction = IMU.rotation(vex::degrees) * (kP * 3.0);
+        if (output > 100) output = 100;
+        if (output < -100) output = -100;
+        l.spin(vex::forward, output - correction, vex::pct);
+        r.spin(vex::forward, output + correction, vex::pct);
+   
+   FIXED CODE:
+        output = (kP * error) + (kI * i) + (kD * d);
+        correction = IMU.rotation(vex::degrees) * (kP * 3.0);
+        
+        double l_power = output - correction;
+        double r_power = output + correction;
+        if (l_power > 100) l_power = 100;
+        if (l_power < -100) l_power = -100;
+        if (r_power > 100) r_power = 100;
+        if (r_power < -100) r_power = -100;
+        
+        l.spin(vex::forward, l_power, vex::pct);
+        r.spin(vex::forward, r_power, vex::pct);
+
+2. NO EXIT TIMEOUT
+   Location: While loop (line 31 onwards)
+   Issue: If robot gets stuck or sensors fail, loop runs forever
+   
+   CURRENT CODE:
+        while(true)
+        {
+            // ... PID calculations ...
+            if (std::fabs(error) < 5.0) {
+                break;
+            }
+        }
+   
+   FIXED CODE:
+        const double MAX_TIME = 5000.0;  // 5 second timeout in ms
+        while(true)
+        {
+            // ... PID calculations ...
+            
+            if (std::fabs(error) < 5.0) {
+                break;
+            }
+            if ((Brain.Timer.time() - t_previous) > MAX_TIME) {
+                break;  // Exit if timeout reached
+            }
+        }
+
+3. DERIVATIVE SPIKE ON FIRST ITERATION
+   Location: Line 49 (d calculation)
+   Issue: e_prev starts at 0, so first d = error / dt is huge
+          Causes initial jerk/overshoot
+   
+   CURRENT CODE:
+        e_prev = 0.0;  // Reset previous error for derivative term
+        // ... later in loop ...
+        d = (error - e_prev) / dt;
+   
+   FIXED CODE:
+        e_prev = 0.0;  // Reset previous error for derivative term
+        // ... later in loop, AFTER first calculation ...
+        d = (error - e_prev) / dt;
+        e_prev = error;  // Move this line to BEFORE the d calculation:
+        
+        // OR use a flag:
+        static bool first_iteration = true;
+        if (first_iteration) {
+            d = 0;
+            first_iteration = false;
+        } else {
+            d = (error - e_prev) / dt;
+        }
+        e_prev = error;
+
+
+MEDIUM PRIORITY:
+----------------
+
+4. NO DERIVATIVE FILTERING
+   Location: Line 49 (d calculation)
+   Issue: Sensor noise and sudden jumps get amplified by D term
+          Causes jitter in motor output
+   
+   ADD GLOBAL VARIABLE:
+        double d_prev = 0.0;  // Store previous derivative value
+   
+   CURRENT CODE:
+        d = (error - e_prev) / dt;
+   
+   FIXED CODE:
+        double d_raw = (error - e_prev) / dt;
+        d = 0.7 * d_prev + 0.3 * d_raw;  // Low-pass filter (70% old, 30% new)
+        d_prev = d;
+
+5. STEERING CORRECTION FORMULA IS ARBITRARY
+   Location: Line 56 (correction = IMU.rotation * (kP * 3.0))
+   Issue: Why kP * 3.0? This should be tunable, not hardcoded
+   
+   IN robot.h, ADD:
+        extern double kHeading;  // or kCorr
+   
+   IN main.cpp, ADD:
+        double kHeading = 3.0;   // Tunable steering gain (default 3.0)
+   
+   IN PID.cpp, REPLACE:
+        correction = IMU.rotation(vex::degrees) * (kP * 3.0);
+   
+   WITH:
+        correction = IMU.rotation(vex::degrees) * kHeading;
+
+6. NO INTEGRAL DEADBAND
+   Location: Line 45 (i += error * dt)
+   Issue: Tiny persistent errors accumulate over time
+          Integral never settles
+   
+   CURRENT CODE:
+        i += (error * dt);
+        if (i >= mI) i = mI;
+        if (i <= -mI) i = -mI;
+   
+   FIXED CODE:
+        if (std::fabs(error) > 5.0) {  // Only integrate when error > 5mm
+            i += (error * dt);
+        }
+        if (i >= mI) i = mI;
+        if (i <= -mI) i = -mI;
+
+7. UNUSED VARIABLE
+   Location: Line 13 (double e_now;)
+   Issue: Declared but never used - code clutter
+   
+   CURRENT CODE:
+        double e_now;                                                       // the current error value for the loop
+        double e_prev;                                                      // the time at this exact moment
+   
+   FIXED CODE:
+        double e_prev;                                                      // the time at this exact moment
+   
+   (Simply delete the e_now line)
+
+
+SUMMARY OF CHANGES:
+-------------------
+Priority 1: Fix steering correction, add timeout, fix derivative spike
+Priority 2: Add D filtering, make steering gain tunable, add integral deadband, remove unused var
